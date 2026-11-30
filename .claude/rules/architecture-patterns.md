@@ -28,7 +28,9 @@
 
 重複排除は `put_item` の上書き動作で自然に解決される。明示的な重複チェックは不要で、行わない。
 
-アイテムに含まれるフィールド: `url`, `notifier_name`, `title`, `category`, `pubtime`
+アイテムに含まれるフィールド: `url`, `notifier_name`, `title`, `category`, `pubtime`, `expire_at`
+
+`expire_at` は TTL 属性で、`pubtime` (UTC とみなす) に `rssHistoryRetentionDays` 日を足した epoch 秒。`now()` ではなく `pubtime` から数えるのは、毎時の上書きを同一内容に保ち、Stream に MODIFY レコードを出さないため。rss-crawler は公開から 8 日未満 (`elapsed_time.days > 7` で除外) の記事を書き込み続けるので、それより早く TTL で消すと次のクロールで INSERT が再発生し、同じ記事を二重に通知する。CDK は 9 日未満の値で synth を失敗させる。2026-12-01 より前に書かれたアイテムには `expire_at` がなく、TTL では消えない。
 
 ## DynamoDB Stream
 

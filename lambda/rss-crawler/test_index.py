@@ -10,6 +10,7 @@ from botocore.exceptions import ClientError
 
 os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-1")
 os.environ.setdefault("DDB_TABLE_NAME", "test-table")
+os.environ.setdefault("RSS_HISTORY_RETENTION_DAYS", "9")
 
 import index  # noqa: E402
 
@@ -57,6 +58,25 @@ class TestWriteToTable:
             index.write_to_table("https://example.com", "Title", "Category", "2024-01-01T00:00:00", "TestNotifier")
         captured = capsys.readouterr()
         assert "DynamoDB error writing Title" in captured.out
+
+
+class TestExpireAt:
+    def test_counts_retention_days_from_pubtime_in_utc(self):
+        # 2024-01-01T00:00:00Z is 1704067200; nine days later is 1704844800.
+        assert index.expire_at("2024-01-01T00:00:00") == 1704844800
+
+    def test_put_item_carries_expire_at_from_pubtime(self):
+        with patch.object(index.table, "put_item") as mock_put:
+            index.write_to_table("https://example.com", "Title", "Category", "2024-01-01T00:00:00", "TestNotifier")
+        assert mock_put.call_args.kwargs["Item"]["expire_at"] == 1704844800
+
+    def test_rewrites_of_the_same_entry_are_identical(self):
+        # A value that changed per crawl would turn every hourly rewrite into a MODIFY stream record.
+        with patch.object(index.table, "put_item") as mock_put:
+            for _ in range(2):
+                index.write_to_table("https://example.com", "Title", "Category", "2024-01-01T00:00:00", "TestNotifier")
+        first, second = (c.kwargs["Item"] for c in mock_put.call_args_list)
+        assert first == second
 
 
 class TestHandler:

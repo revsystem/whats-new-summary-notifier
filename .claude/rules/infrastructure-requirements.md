@@ -19,6 +19,7 @@
 | `modelId` | `us.openai.gpt-6-luna` | 推論モデルの model ID |
 | `modelApiMode` | `responses-runtime` | 呼び出し方式 (`converse` / `responses` / `responses-runtime`) |
 | `alertWebhookUrlParameterName` | `/WhatsNew/AlertURL` | アラート通知先の SSM パラメータ名。必須で、未設定だと synth が失敗する |
+| `rssHistoryRetentionDays` | `9` | DynamoDB の RSS 履歴を公開日時から何日残すか (TTL)。必須で、9 未満の整数以外は synth が失敗する。理由は `architecture-patterns.md` の「DynamoDB 設計」 |
 
 `modelId` と `modelApiMode` は対応していなければならない。3 経路ある。
 

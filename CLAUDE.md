@@ -34,7 +34,7 @@ The application consists of:
 
 - `bin/whats-new-summary-notifier.ts` - CDK app entry point
 - `lib/whats-new-summary-notifier-stack.ts` - Stack definition (DynamoDB, Lambdas, EventBridge, SSM)
-- `cdk.json` - Application configuration (modelRegion, modelId, summarizers, notifiers, alertWebhookUrlParameterName)
+- `cdk.json` - Application configuration (modelRegion, modelId, summarizers, notifiers, alertWebhookUrlParameterName, rssHistoryRetentionDays)
 - `.claude/runbooks/silent-failure-check.md` - Periodic check for articles dropped without a trace
 
 ## Build and Development Commands
@@ -60,7 +60,7 @@ The application consists of:
 ### RSS Crawler (`lambda/rss-crawler/index.py`)
 - Fetches RSS feeds using feedparser
 - Filters entries to only those published within the last 7 days (hardcoded)
-- Stores new entries in DynamoDB
+- Stores new entries in DynamoDB with an `expire_at` TTL of `rssHistoryRetentionDays` days after pubtime (at least 9, so that an entry still inside the 7-day window is never deleted and notified again)
 
 ### Notification Handler (`lambda/notify-to-app/index.py`)
 - Triggered by DynamoDB streams on new RSS entries
