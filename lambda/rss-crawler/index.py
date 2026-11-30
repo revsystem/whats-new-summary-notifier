@@ -13,6 +13,7 @@ from botocore.exceptions import ClientError
 # NOTIFIERS = json.loads(os.environ["NOTIFIERS"])
 
 DDB_TABLE_NAME = os.environ["DDB_TABLE_NAME"]
+RETENTION_DAYS = int(os.environ["RSS_HISTORY_RETENTION_DAYS"])
 dynamo = boto3.resource("dynamodb")
 table = dynamo.Table(DDB_TABLE_NAME)
 
@@ -42,6 +43,20 @@ def str2datetime(time_str):
     return dateutil.parser.parse(time_str, ignoretz=True)
 
 
+def expire_at(pubtime):
+    """Epoch seconds at which DynamoDB TTL may delete the entry
+
+    Counted from pubtime, not from now, so that the hourly rewrite of an entry
+    stays identical and emits no stream record.
+
+    Args:
+        pubtime (str): The publication time in ISO format, without timezone (UTC)
+    """
+
+    published = datetime.datetime.fromisoformat(pubtime).replace(tzinfo=datetime.UTC)
+    return int((published + datetime.timedelta(days=RETENTION_DAYS)).timestamp())
+
+
 def write_to_table(link, title, category, pubtime, notifier_name):
     """Write a blog post to DynamoDB
 
@@ -58,6 +73,7 @@ def write_to_table(link, title, category, pubtime, notifier_name):
             "title": title,
             "category": category,
             "pubtime": pubtime,
+            "expire_at": expire_at(pubtime),
         }
         print(item)
         table.put_item(Item=item)

@@ -51,6 +51,17 @@ export class WhatsNewSummaryNotifierStack extends Stack {
     // Both Responses paths run a reasoning model and take longer than Converse.
     const usesResponsesApi = modelApiMode.startsWith('responses');
 
+    // Days after pubtime that DynamoDB TTL may delete an RSS history item.
+    // The crawler keeps rewriting an entry until it is 8 days old (see
+    // recently_published in lambda/rss-crawler/index.py). Deleting it any
+    // earlier lets the next crawl insert it again and notify it twice.
+    const rssHistoryRetentionDays = Number(this.node.tryGetContext('rssHistoryRetentionDays'));
+    if (!Number.isInteger(rssHistoryRetentionDays) || rssHistoryRetentionDays < 9) {
+      throw new Error(
+        `rssHistoryRetentionDays must be an integer of at least 9, got: ${rssHistoryRetentionDays}`
+      );
+    }
+
     const notifiers: [] = this.node.tryGetContext('notifiers');
     const summarizers: [] = this.node.tryGetContext('summarizers');
 
@@ -150,6 +161,7 @@ export class WhatsNewSummaryNotifierStack extends Stack {
       sortKey: { name: 'notifier_name', type: AttributeType.STRING },
       billingMode: BillingMode.PAY_PER_REQUEST,
       stream: StreamViewType.NEW_IMAGE,
+      timeToLiveAttribute: 'expire_at',
     });
 
     // Lambda Function to post new entries written to DynamoDB to Slack
@@ -213,6 +225,7 @@ export class WhatsNewSummaryNotifierStack extends Stack {
       role: newsCrawlerRole,
       environment: {
         DDB_TABLE_NAME: rssHistoryTable.tableName,
+        RSS_HISTORY_RETENTION_DAYS: String(rssHistoryRetentionDays),
         NOTIFIERS: JSON.stringify(notifiers),
       },
     });

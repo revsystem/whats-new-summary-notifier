@@ -22,6 +22,7 @@
         "modelId": "us.openai.gpt-6-luna",
         "modelApiMode": "responses-runtime",
     "alertWebhookUrlParameterName": "/WhatsNew/AlertURL",
+        "rssHistoryRetentionDays": 9,
         "summarizers": {
             "AwsSolutionsArchitectEnglish": {
                 "outputLanguage": "English.",
