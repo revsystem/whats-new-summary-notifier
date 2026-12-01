@@ -40,6 +40,14 @@ The project uses the following key dependencies:
 1. **RSS Crawler**: Monitors RSS feeds and stores new entries in DynamoDB
 2. **Notify to App**: Processes new entries, generates AI summaries using Strands Agent SDK, and sends notifications to Slack
 
+### RSS History Retention
+
+The DynamoDB table only remembers which entries have already been notified. Each item carries an `expire_at` attribute, set to its publication time plus `rssHistoryRetentionDays` days, and DynamoDB TTL deletes it after that time. Deletion usually happens within a few days of expiry, not at the exact moment ([AWS documentation](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html)).
+
+Set the number of days with the `rssHistoryRetentionDays` context key in `cdk.json` (default `9`). The key is required, and `cdk synth` fails if it is missing, not an integer, or below 9. The crawler keeps writing an entry until it is 8 days old, so deleting it any earlier would let the next crawl store it again and send the same notification twice.
+
+Items written before this feature was added have no `expire_at`, so TTL does not delete them. If you are upgrading an existing deployment, delete them or add `expire_at` to them yourself.
+
 ### Dependency Resolution
 
 The project pins direct dependencies in `requirements.txt` (e.g. `package>=x.y.z`) for reproducibility and security. Transitive dependencies are resolved by pip. For audit and update steps, see [CONTRIBUTING.md](CONTRIBUTING.md#updating-dependencies).
